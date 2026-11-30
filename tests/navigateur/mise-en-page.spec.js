@@ -130,7 +130,7 @@ for (const theme of ['light', 'dark']) for (const largeur of [360, 390, 430]) {
       });
       const sep = [...document.querySelectorAll('.site-foot__sep')].filter((e) => e.getBoundingClientRect().width > 0).length;
       return { vw: innerWidth, horloge: r('.masthead-clock'), titre: r('.masthead-top'), outils, rangee: r('.masthead-tools'),
-        radio: r('.radar-radio-slot'), meteo: r('.masthead-weather-dock .weather-chip'), sports: r('.masthead-weather-dock .sports-chip'),
+        radio: r('.radar-radio-slot'), meteo: r('.masthead-weather-dock .weather-chip'), sports: r('#masthead-sports-strip .sports-chip, .masthead-sports-strip .sports-chip'),
         coupe: [...document.querySelectorAll('.masthead-clock, .masthead-weather-dock .weather-chip__name')].some((e) => e.scrollWidth > e.clientWidth + 1),
         sep, hscroll: document.documentElement.scrollWidth > innerWidth + 1 };
     });
@@ -189,3 +189,65 @@ test('LE-RADAR muet : la barre ne s’affiche pas et ne laisse pas de trou', asy
   expect((await slot.evaluate((e) => e.getBoundingClientRect().height))).toBe(0);
   await ctx.close();
 });
+
+test('pendant le chargement de LE-RADAR, la place de la barre est réservée', async ({ browser }) => {
+  for (const [largeur, hauteur] of [[390, 58], [1280, 68]]) {
+    const ctx = await browser.newContext({ viewport: { width: largeur, height: 900 } });
+    let lacher;
+    const attente = new Promise((resolve) => { lacher = resolve; });
+    await ctx.route('https://le-radar.ca/**', async (route) => {
+      await attente; // module retenu : on regarde la page avant qu'il réponde
+      return route.fulfill({ status: 200, contentType: 'text/javascript', body: FAUX_MODULE });
+    });
+    const page = await ctx.newPage();
+    await page.goto('/autre-nom/demo/', { waitUntil: 'domcontentloaded' });
+    const slot = page.locator('.radar-radio-slot');
+    await expect(slot).toBeVisible();
+    expect(await slot.getAttribute('data-radar-radio')).toBeNull();
+    const reserve = await slot.evaluate((e) => getComputedStyle(e, '::before').height);
+    expect(reserve).toBe(`${hauteur}px`);
+    lacher();
+    await expect(slot).toHaveAttribute('data-radar-radio', 'ready');
+    expect(await slot.evaluate((e) => getComputedStyle(e, '::before').content)).toBe('none');
+    await ctx.close();
+  }
+});
+
+/**
+ * Accueil, article, recherche et pied : aucune vue mobile ne déborde
+ * horizontalement (360–430 px, et tablette 768 px), en clair et en sombre.
+ */
+const vuesMobiles = [360, 390, 412, 430, 768];
+for (const theme of ['light', 'dark']) for (const largeur of vuesMobiles) {
+  test(`pas de défilement horizontal à ${largeur} px (${theme}) : accueil, article, recherche`, async ({ browser }) => {
+    const ctx = await browser.newContext({
+      viewport: { width: largeur, height: 900 },
+      colorScheme: theme,
+      isMobile: largeur < 768,
+      hasTouch: true,
+    });
+    await fauxRadar(ctx);
+    const page = await ctx.newPage();
+    const pages = ['/autre-nom/demo/', '/autre-nom/demo/articles/basketball-equipe-recrues/', '/autre-nom/demo/recherche/'];
+    for (const url of pages) {
+      await page.goto(url);
+      await page.waitForTimeout(800);
+      const accueil = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(accueil, `débordement à l’arrivée sur ${url}`).toBeLessThanOrEqual(1);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await page.waitForTimeout(200);
+      const pied = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(pied, `débordement au pied de ${url}`).toBeLessThanOrEqual(1);
+    }
+    await page.goto('/autre-nom/demo/');
+    await page.waitForTimeout(400);
+    const loupe = page.locator('#news-search-toggle');
+    if (await loupe.count()) {
+      await loupe.click();
+      await page.waitForTimeout(300);
+      const ouvert = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(ouvert, 'débordement avec la recherche ouverte').toBeLessThanOrEqual(1);
+    }
+    await ctx.close();
+  });
+}
