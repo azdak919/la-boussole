@@ -118,14 +118,23 @@ test('demo et template reçoivent le même theme.css / kiosque.js (packages/them
   assert.match(demoHome, /id="masthead-weather-dock"/, 'emplacement dock météo');
   assert.match(tplHome, /id="masthead-weather-dock"/);
   assert.match(demoHome, /data-sports-payload/, 'équipe sports démo embarquée');
-  assert.match(demoHome, /Les Élans|Les &Eacute;lans/, 'surnom maison unique (focus-group Élans)');
+  assert.match(demoHome, /Les Touladis/, 'surnom maison unique (Touladis)');
+  assert.doesNotMatch(demoHome, /module radio du Radar|vraies radios/, 'pas de mention méta sous la barre radio');
+  assert.match(demoHome, /class="social-links masthead-social"/, 'icônes sociales au mât');
+  assert.match(demoHome, /class="social-links site-foot__social"/, 'icônes sociales au pied');
+  assert.match(demoHome, /href="https:\/\/www\.instagram\.com\/lequorum\.exemple"/);
+  assert.match(demoHome, /href="https:\/\/www\.facebook\.com\/lequorum\.exemple"/);
+  assert.match(demoHome, /href="https:\/\/x\.com\/lequorum_exemple"/);
+  assert.match(demoHome, /href="mailto:redaction@lequorum\.ca"/);
+  assert.doesNotMatch(tplHome, /class="social-links"/, 'le gabarit vide n’affiche pas d’icônes sociales');
   assert.match(demoHome, /code&quot;:&quot;SLHH&quot;|"code":"SLHH"/, 'code équipe SLHH (override mainteneur)');
   assert.match(demoHome, /data-nav-shell/, 'shell nav mobile');
   assert.match(tplHome, /data-nav-shell/);
   assert.match(demoHome, /data-nav-toggle/, 'bouton Toutes les rubriques');
   assert.match(tplHome, /data-nav-toggle/);
-  assert.match(demoHome, /wire-title">Le fil</, 'démo Quorum : libellé focus-group');
-  assert.match(tplHome, /wire-title">À la une</, 'template : fallback tant que labels absents');
+  assert.match(demoHome, /wire-title">Le fil étudiant</, 'démo : titre du fil');
+  assert.match(tplHome, /wire-title">Le fil étudiant</, 'template : « Le fil étudiant » par défaut, « À la une » réservé à la manchette');
+  assert.doesNotMatch(tplHome, /wire-title">À la une</, 'pas de « À la une » en double');
 
   // Équipe : portraits + intro lisible ; seed de la démo versionné pour re-sync.
   const demoAuthors = await readFile(path.join(demo.out, 'auteurs/index.html'), 'utf8');
@@ -133,12 +142,12 @@ test('demo et template reçoivent le même theme.css / kiosque.js (packages/them
   assert.match(demoAuthors, /author-avatar__initials/, 'initiales en secours sous la photo');
   assert.match(
     demoAuthors,
-    /L’équipe en poste : rôle, cohorte et bio de chaque signature/,
+    /L’équipe en poste : rôle, cohorte et bio de chaque auteur/,
     'intro équipe reformulée',
   );
   const seed = await readFile(path.join(demo.out, 'assets/editorial/seed.json'), 'utf8');
-  assert.match(seed, /"version":\s*26/, 'seed démo v26 (dates sports live + matchs du jour campus)');
-  assert.match(seed, /Les Élans/, 'seed embarque le surnom maison Élans');
+  assert.match(seed, /"version":\s*27/, 'seed démo v27 (photos de banque en haute résolution)');
+  assert.match(seed, /Les Touladis/, 'seed embarque le surnom maison Touladis');
   assert.doesNotMatch(seed, /Les Quorums/, 'plus de surnom redondant Quorums');
   assert.match(seed, /hockey-interieur\.jpg/, 'photo corps hockey intérieur distincte du lead');
   assert.match(seed, /Photo : Joshua Scott/, 'figure corps hockey crédite le photographe');

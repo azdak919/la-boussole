@@ -1,9 +1,9 @@
 {
   "name": "kiosque",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Le Kiosque — socle libre pour les journaux étudiants",
-  "license": "GPL-2.0-only",
+  "description": "Le Kiosque — plateforme libre pour les journaux étudiants",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "bin": {
     "kiosque": "packages/pipeline/src/cli.ts"
@@ -22,7 +22,6 @@
     "typecheck": "tsc --noEmit",
     "radar:reference:check": "node tools/check-radar-source-view.mjs",
     "demo:photos": "node tools/seed-demo-photos.mjs",
-    "demo:match-photos": "node tools/match-article-photos.mjs",
     "demo:portraits": "node tools/seed-author-portraits.mjs",
     "ui": "node tools/build-ui.mjs"
   },
@@ -30,14 +29,14 @@
     "node": ">=22.18"
   },
   "dependencies": {
-    "le-socle": "github:azdak919/le-socle#d5c689fcb2e6b8b5cf8fa890907600241daffae5",
-    "marked": "^18.3.0",
+    "le-socle": "github:azdak919/le-socle#5383db295867d3b0002d02ed39eb49fce8766faf",
+    "marked": "^18.2.1",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@tailwindcss/cli": "4.3.5",
-    "basecoat-css": "1.3.0",
+    "basecoat-css": "1.2.1",
     "tailwindcss": "4.3.5"
   }
 }
