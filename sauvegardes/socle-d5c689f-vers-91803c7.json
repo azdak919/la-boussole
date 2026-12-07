@@ -1,0 +1,12 @@
+{
+  "piece": "socle",
+  "avant": {
+    "commit": "d5c689fcb2e6b8b5cf8fa890907600241daffae5",
+    "version": "1.0.0"
+  },
+  "apres": {
+    "commit": "91803c7f5a531563dccc013eda882d05d3e42e67"
+  },
+  "date": "2026-12-07T22:18:40.943Z",
+  "revenir": "node tools/maj-socle.mjs d5c689fcb2e6b8b5cf8fa890907600241daffae5"
+}
