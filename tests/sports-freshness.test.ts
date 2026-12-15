@@ -2,14 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   alignDemoSportsToToday,
+  genderMark,
   isNextGameInHorizon,
   isWithinFreshnessWindow,
+  officialSportsUrl,
+  parseSportsTimeMinutes,
   prunePastGames,
   pruneSportsPayload,
   pruneSportsTeam,
   resolveSportsReferenceDate,
   shiftIsoDate,
   shiftSportsPayloadDates,
+  sportsRelativeDayLabel,
+  sportsSexLabel,
 } from '../packages/theme-radar/src/sports-freshness.js';
 
 const REF = new Date('2026-07-30T15:00:00');
@@ -116,6 +121,63 @@ test('demoLive aligne les fixtures sur le jour courant', () => {
   assert.ok(pruned.teams[1].nextGame, 'prochain futur dans l’horizon');
 });
 
+test('démo : un match en cours a commencé depuis moins de 90 minutes', () => {
+  const payload = () => ({
+    demoAsOf: '2026-09-20',
+    demoLive: true,
+    teams: [
+      { id: 'hockey', results: [], nextGame: { date: '2026-09-20', time: '20:00', live: true, opponent: 'Géants' } },
+      { id: 'soccer', results: [], nextGame: { date: '2026-09-20', time: '9:00', opponent: 'Barons' } },
+      { id: 'volley', results: [], nextGame: { date: '2026-09-20', time: '19:00', opponent: 'Géants' } },
+    ],
+  });
+  const ago = (game, now) => {
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const y = new Date(now);
+    y.setDate(y.getDate() - 1);
+    const yesterday = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const kick = parseSportsTimeMinutes(game?.time);
+    if (game?.date === today) return nowMin - kick;
+    if (game?.date === yesterday) return nowMin + 1440 - kick;
+    return Number.POSITIVE_INFINITY;
+  };
+  const checkLive = (now) => {
+    const aligned = alignDemoSportsToToday(payload(), now);
+    const live = aligned.teams?.[0].nextGame;
+    assert.equal(live?.live, true);
+    const started = ago(live, now);
+    assert.ok(started > 0 && started < 90, `${now.toTimeString().slice(0, 5)} : commencé depuis ${started} min`);
+    return aligned;
+  };
+
+  const afternoon = checkLive(new Date('2026-11-21T16:57:00'));
+  assert.equal(afternoon.teams?.[0].nextGame?.time, '16:15');
+  assert.equal(afternoon.teams?.[1].nextGame, null, 'le soccer de 9 h est terminé');
+  assert.equal(afternoon.teams?.[1].results?.[0]?.time, '9:00');
+  assert.ok(parseSportsTimeMinutes(afternoon.teams?.[1].results?.[0]?.time) < parseSportsTimeMinutes('16:15'));
+  assert.equal(afternoon.teams?.[2].nextGame?.time, '19:00', '19 h reste à venir');
+
+  const morning = checkLive(new Date('2026-11-21T06:10:00'));
+  assert.equal(morning.teams?.[0].nextGame?.time, '05:30');
+  assert.equal(morning.teams?.[1].nextGame?.time, '9:00', '9 h est encore à venir le matin');
+  assert.equal(morning.teams?.[2].nextGame?.time, '19:00');
+
+  const late = checkLive(new Date('2026-11-21T23:50:00'));
+  assert.equal(late.teams?.[0].nextGame?.time, '23:15');
+  assert.equal(late.teams?.[1].nextGame, null);
+  assert.equal(late.teams?.[2].nextGame, null, '19 h est passé : terminé avant le direct');
+
+  const afterMidnight = checkLive(new Date('2026-11-22T00:10:00'));
+  assert.equal(afterMidnight.teams?.[0].nextGame?.time, '23:30');
+  assert.notEqual(afterMidnight.teams?.[0].nextGame?.date, '2026-11-22');
+  assert.equal(afterMidnight.teams?.[1].nextGame?.time, '9:00', 'le lendemain matin, 9 h est à venir');
+  assert.equal(afterMidnight.teams?.[2].nextGame?.time, '19:00');
+  const kept = pruneSportsPayload(payload(), { demoLive: true, referenceDate: new Date('2026-11-22T00:10:00') });
+  assert.equal(kept.teams?.[0].nextGame?.live, true, 'le direct de la veille n’est pas élagué');
+  assert.equal(kept.teams?.[0].nextGame?.time, '23:30');
+});
+
 test('sans demoLive, les dates YAML restent figées', () => {
   const payload = {
     demoAsOf: '2026-09-20',
@@ -125,4 +187,66 @@ test('sans demoLive, les dates YAML restent figées', () => {
   assert.equal(shifted.teams[0].nextGame.date, '2026-10-07');
   const frozen = pruneSportsPayload(payload, { demoAsOf: '2026-09-20' });
   assert.equal(frozen.teams[0].nextGame.date, '2026-10-02');
+});
+
+test('genderMark : (F) / (H), rien si mixte ou vide', () => {
+  assert.equal(genderMark('F'), '(F)');
+  assert.equal(genderMark('féminin'), '(F)');
+  assert.equal(genderMark('M'), '(H)');
+  assert.equal(genderMark('masculin'), '(H)');
+  assert.equal(genderMark('mixte'), '');
+  assert.equal(genderMark('X'), '');
+  assert.equal(genderMark(''), '');
+});
+
+test('sportsSexLabel : libellés longs pour Au tableau', () => {
+  assert.equal(sportsSexLabel('F'), 'Féminin');
+  assert.equal(sportsSexLabel('H'), 'Masculin');
+  assert.equal(sportsSexLabel('mixte'), 'Ouvert / mixte');
+  assert.equal(sportsSexLabel(''), '');
+});
+
+test('parseSportsTimeMinutes trie 9:00 avant 19:00', () => {
+  assert.ok(parseSportsTimeMinutes('9:00') < parseSportsTimeMinutes('19:00'));
+  assert.ok(parseSportsTimeMinutes('09:00') < parseSportsTimeMinutes('19:00'));
+  assert.equal(parseSportsTimeMinutes('9:00'), parseSportsTimeMinutes('09h00'));
+  assert.equal(parseSportsTimeMinutes(''), Number.POSITIVE_INFINITY);
+});
+
+test('officialSportsUrl n’accepte que http(s)', () => {
+  assert.equal(officialSportsUrl('https://rseq.ca/'), 'https://rseq.ca/');
+  assert.equal(officialSportsUrl('http://example.org/scores'), 'http://example.org/scores');
+  assert.equal(officialSportsUrl('javascript:alert(1)'), '');
+  assert.equal(officialSportsUrl('/relatif'), '');
+  assert.equal(officialSportsUrl(''), '');
+});
+
+test('sportsRelativeDayLabel : Aujourd’hui / Demain / Hier', () => {
+  const now = new Date('2026-09-20T15:00:00-04:00');
+  const tz = 'America/Toronto';
+  assert.equal(sportsRelativeDayLabel('2026-09-20', tz, now), 'Aujourd’hui');
+  assert.equal(sportsRelativeDayLabel('2026-09-21', tz, now), 'Demain');
+  assert.equal(sportsRelativeDayLabel('2026-09-19', tz, now), 'Hier');
+  assert.equal(sportsRelativeDayLabel('2026-09-10', tz, now), '');
+});
+
+test('prune et décalage conservent officialUrl et live', () => {
+  const payload = {
+    demoAsOf: '2026-09-20',
+    teams: [
+      {
+        id: 't1',
+        officialUrl: 'https://rseq.ca/',
+        results: [{ date: '2026-09-18', result: 'W', scoreFor: 3, scoreAgainst: 1, opponent: 'X' }],
+        nextGame: { date: '2026-09-20', time: '20:00', live: true, opponent: 'Z' },
+      },
+    ],
+  };
+  const pruned = pruneSportsPayload(payload, { demoAsOf: '2026-09-20' });
+  assert.equal(pruned.teams?.[0].officialUrl, 'https://rseq.ca/');
+  assert.equal(pruned.teams?.[0].nextGame?.live, true);
+  const shifted = shiftSportsPayloadDates(pruned, 2);
+  assert.equal(shifted.teams?.[0].officialUrl, 'https://rseq.ca/');
+  assert.equal(shifted.teams?.[0].nextGame?.live, true);
+  assert.equal(shifted.teams?.[0].nextGame?.date, '2026-09-22');
 });
