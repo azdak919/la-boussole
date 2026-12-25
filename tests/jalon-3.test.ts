@@ -182,7 +182,7 @@ test('le déploiement et le configurateur du jalon 3 sont présents à la racine
   assert.match(workflow, /npx playwright test/);
   // La vitrine ne se déploie pas depuis ce journal : elle écraserait le site.
   assert.doesNotMatch(workflow, /actions\/deploy-pages/);
-  assert.match(publish, /actions\/deploy-pages@v\d+/);
+  assert.match(publish, /actions\/deploy-pages@(?:v\d+|[0-9a-f]{40})/);
 
   const configurator = await readFile(path.join(ROOT, 'site/configurer/index.html'), 'utf8');
   assert.equal((configurator.match(/class="config-step"/g) ?? []).length, 4, "configurateur en 4 étapes (t344u)");
